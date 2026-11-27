@@ -60,7 +60,6 @@ export function AuthModal({ show, onClose, onLoginGuest }: AuthModalProps) {
     <div className="modal-backdrop">
       <div className="modal-content">
         <h2 className="jp-font">Sign In to Gesenu</h2>
-        <p className="sub">Experience contract-first Japanese learning.</p>
 
         {authError && (
           <div className="auth-error-banner" role="alert">

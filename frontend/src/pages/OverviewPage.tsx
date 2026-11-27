@@ -7,6 +7,7 @@ interface OverviewPageProps {
   totalDueCards: number;
   words: WordCard[];
   decks: DeckItem[];
+  isLoading?: boolean;
   onNavigate: (page: NavigationPage) => void;
   onOpenTestSetup: () => void;
 }
@@ -68,6 +69,7 @@ export function OverviewPage({
   totalDueCards,
   words,
   decks,
+  isLoading = false,
   onNavigate,
   onOpenTestSetup,
 }: OverviewPageProps) {
@@ -102,7 +104,9 @@ export function OverviewPage({
           <p className="tile-desc">Browse deck arc & review flashcards with optimistic status pills.</p>
 
           <div className="tile-status-live">
-            {totalCards === 0 ? (
+            {isLoading && totalCards === 0 ? (
+              <span className="empty-state-notice">Loading cards...</span>
+            ) : totalCards === 0 ? (
               <span className="empty-state-notice">Nothing yet → start with Encounter</span>
             ) : (
               <span className="live-due-count">
@@ -120,7 +124,9 @@ export function OverviewPage({
           <p className="tile-desc">Masked sentence recall sessions over selected decks.</p>
 
           <div className="tile-status-live">
-            {totalCards === 0 ? (
+            {isLoading && totalCards === 0 ? (
+              <span className="empty-state-notice">Loading cards...</span>
+            ) : totalCards === 0 ? (
               <span className="empty-state-notice">Nothing yet → start with Encounter</span>
             ) : (
               <span className="live-due-count">
@@ -137,19 +143,23 @@ export function OverviewPage({
         <h3 className="analytics-title jp-font">Learning Analytics Overview</h3>
         <div className="analytics-cards">
           <div className="stat-card">
-            <span className="stat-value">{totalCards}</span>
+            <span className="stat-value">{isLoading && totalCards === 0 ? '...' : totalCards}</span>
             <span className="stat-label">Total Vocabulary Cards</span>
           </div>
           <div className="stat-card">
-            <span className="stat-value">{words.filter((w) => w.status === 'Mastered').length}</span>
+            <span className="stat-value">
+              {isLoading && words.length === 0 ? '...' : words.filter((w) => w.status === 'Mastered').length}
+            </span>
             <span className="stat-label">Mastered Lemmas</span>
           </div>
           <div className="stat-card">
-            <span className="stat-value">{words.filter((w) => w.status === 'Known').length}</span>
+            <span className="stat-value">
+              {isLoading && words.length === 0 ? '...' : words.filter((w) => w.status === 'Known').length}
+            </span>
             <span className="stat-label">Known Words</span>
           </div>
           <div className="stat-card">
-            <span className="stat-value">{decks.length}</span>
+            <span className="stat-value">{isLoading && decks.length === 0 ? '...' : decks.length}</span>
             <span className="stat-label">Active Decks</span>
           </div>
         </div>

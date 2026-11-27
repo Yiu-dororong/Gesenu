@@ -25,33 +25,33 @@ export function CreateDeckModal({
 }: CreateDeckModalProps) {
   if (!show) return null;
 
+  const canSubmit = Boolean(newDeckJp.trim() || newDeckEn.trim());
+
   return (
     <div className="modal-backdrop">
       <div className="modal-content">
         <h2 className="jp-font">Create New Deck</h2>
-        <p className="sub">Organize your customized vocabulary collections</p>
+        <p className="sub">Organize your customized vocabulary collections (either field is sufficient)</p>
 
         <form onSubmit={onCreateDeck} className="auth-form">
           <div>
-            <label className="input-label">Theme / Title</label>
+            <label className="input-label">Theme / Title (Japanese or Topic)</label>
             <input
               type="text"
               placeholder="e.g. 旅, 読書, 科学"
               value={newDeckJp}
               onChange={(e) => setNewDeckJp(e.target.value)}
-              required
               className="input-field jp-font"
             />
           </div>
 
           <div>
-            <label className="input-label">English Subtitle</label>
+            <label className="input-label">English Subtitle (Optional if Title is set)</label>
             <input
               type="text"
               placeholder="e.g. Travel & Adventure"
               value={newDeckEn}
               onChange={(e) => setNewDeckEn(e.target.value)}
-              required
               className="input-field"
             />
           </div>
@@ -77,7 +77,12 @@ export function CreateDeckModal({
             </div>
           </div>
 
-          <button type="submit" className="open-btn" style={{ width: '100%', marginTop: '1rem' }}>
+          <button
+            type="submit"
+            className="open-btn"
+            style={{ width: '100%', marginTop: '1rem' }}
+            disabled={!canSubmit}
+          >
             Confirm Deck Creation
           </button>
         </form>

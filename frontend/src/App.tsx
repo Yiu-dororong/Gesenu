@@ -97,6 +97,7 @@ export function App() {
 
   // Toast Notifications
   const [notification, setNotification] = useState<string | null>(null);
+  const [dataLoading, setDataLoading] = useState<boolean>(false);
 
   // Encounter Parse & Enrichment State
   const [sentenceInput, setSentenceInput] = useState<string>('');
@@ -198,6 +199,7 @@ export function App() {
   // Fetch Words & Decks concurrently from Backend API (/api/words & /api/decks)
   const fetchTestWords = async () => {
     if (isDemoMode || apiClientRef.current?.isDemoMode) return;
+    setDataLoading(true);
     try {
       const token = getAccessToken();
       const liveClient = apiClientRef.current || (session ? new LiveAPI(getAccessToken) : null);
@@ -237,6 +239,10 @@ export function App() {
       // For signed-in users, do not fall back to guest demo cards
       if (isMountedRef.current) {
         setWords([]);
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setDataLoading(false);
       }
     }
   };
@@ -608,24 +614,28 @@ export function App() {
     e.preventDefault();
     const trimmedJp = newDeckJp.trim();
     const trimmedEn = newDeckEn.trim();
-    if (!trimmedJp || !trimmedEn) return;
+    if (!trimmedJp && !trimmedEn) return;
+
+    const finalJp = trimmedJp || trimmedEn;
+    const finalEn = trimmedEn || trimmedJp;
 
     // Check duplicate deck name
     const isDuplicate = decks.some(
       (d) =>
-        d.en.trim().toLowerCase() === trimmedEn.toLowerCase() ||
-        d.jp.trim().toLowerCase() === trimmedJp.toLowerCase() ||
-        d.id.trim().toLowerCase() === trimmedEn.toLowerCase()
+        (finalEn && d.en.trim().toLowerCase() === finalEn.toLowerCase()) ||
+        (finalJp && d.jp.trim().toLowerCase() === finalJp.toLowerCase()) ||
+        (finalEn && d.id.trim().toLowerCase() === finalEn.toLowerCase())
     );
     if (isDuplicate) {
-      notify(`A deck named "${trimmedEn}" or "${trimmedJp}" already exists.`);
+      notify(`A deck named "${finalEn || finalJp}" already exists.`);
       return;
     }
 
+    const deckSlug = finalEn.trim().toLowerCase().replace(/\s+/g, '_');
     const newDeck: DeckItem = {
-      id: `custom_${Date.now()}`,
-      jp: trimmedJp,
-      en: trimmedEn,
+      id: deckSlug || `custom_${Date.now()}`,
+      jp: finalJp,
+      en: finalEn,
       color: newDeckColor,
       motifSvg: (
         <svg className="motif" viewBox="0 0 40 40" fill="none">
@@ -638,7 +648,7 @@ export function App() {
     setShowNewDeckModal(false);
     setNewDeckJp('');
     setNewDeckEn('');
-    notify(`Created new deck: ${newDeck.jp} (${newDeck.en})`);
+    notify(`Created new deck: ${finalJp}${finalEn !== finalJp ? ` (${finalEn})` : ''}`);
   };
 
   // Study Session Handlers (Modal Trigger & Queue Launcher)
@@ -819,8 +829,19 @@ export function App() {
         onLaunchSession={handleLaunchStudySession}
       />
 
+      {/* Full-Page Auth Loading Overlay during OAuth code exchange / token restore */}
+      {authLoading && (
+        <div className="auth-loading-screen">
+          <div className="auth-loading-card">
+            <div className="auth-spinner" />
+            <h2 className="jp-font">認証中…</h2>
+            <p>Completing secure sign-in and preparing your workspace...</p>
+          </div>
+        </div>
+      )}
+
       {/* Persistent Header (When logged in) */}
-      {userMode !== 'logged_out' && (
+      {!authLoading && userMode !== 'logged_out' && (
         <Header
           userEmail={userEmail}
           currentPage={currentPage}
@@ -832,7 +853,7 @@ export function App() {
       )}
 
       {/* SCREEN 1: LANDING PAGE */}
-      {currentPage === 'landing' && userMode === 'logged_out' && (
+      {!authLoading && currentPage === 'landing' && userMode === 'logged_out' && (
         <LandingPage
           onLoginGuest={handleLoginGuest}
           onShowAuthModal={() => setShowAuthModal(true)}
@@ -840,13 +861,14 @@ export function App() {
       )}
 
       {/* SCREEN 2: OVERVIEW */}
-      {currentPage === 'overview' && userMode !== 'logged_out' && (
+      {!authLoading && currentPage === 'overview' && userMode !== 'logged_out' && (
         <OverviewPage
           userEmail={userEmail}
           totalCards={totalCards}
           totalDueCards={totalDueCards}
           words={words}
           decks={decks}
+          isLoading={dataLoading}
           onNavigate={setCurrentPage}
           onOpenTestSetup={openTestSetup}
         />

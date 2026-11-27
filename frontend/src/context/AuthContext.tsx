@@ -54,14 +54,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Detect whether we are in the middle of an OAuth redirect (PKCE exchange or access token hash)
+    const isOAuthRedirect =
+      typeof window !== 'undefined' &&
+      (window.location.search.includes('code=') ||
+        window.location.hash.includes('access_token='));
+
     // Restore existing session from storage on first mount
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       if (data.session) {
         void syncSessionCookie(data.session);
       }
-      setLoading(false);
+      // If we are waiting for an OAuth PKCE exchange, do not prematurely report loading as false.
+      // onAuthStateChange will deliver the SIGNED_IN session and resolve loading.
+      if (!isOAuthRedirect) {
+        setLoading(false);
+      }
     });
+
+    // Safety timeout: if OAuth redirect takes more than 10s without onAuthStateChange, stop loading
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    if (isOAuthRedirect) {
+      timeoutId = setTimeout(() => {
+        setLoading(false);
+      }, 10000);
+    }
 
     // Subscribe to auth state changes: SIGNED_IN (includes X/Discord OAuth redirect),
     // SIGNED_OUT, TOKEN_REFRESHED, etc.
@@ -78,9 +96,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else if (event === 'SIGNED_OUT') {
         void clearSessionCookie();
       }
+      setLoading(false);
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      if (timeoutId) clearTimeout(timeoutId);
+    };
   }, [syncSessionCookie, clearSessionCookie]);
 
   const signInWithX = useCallback(async () => {
