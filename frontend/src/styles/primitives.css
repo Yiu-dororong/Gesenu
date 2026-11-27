@@ -139,6 +139,23 @@
   border-color: var(--gold);
 }
 
+.btn-social-oauth:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-error-banner {
+  background: rgba(192, 57, 43, 0.15);
+  border: 1px solid rgba(192, 57, 43, 0.4);
+  color: #ff9999;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  margin-bottom: 0.75rem;
+  text-align: left;
+}
+
 .back-btn {
   background: transparent;
   border: 1px solid var(--border-color);

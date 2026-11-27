@@ -80,21 +80,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [syncSessionCookie, clearSessionCookie]);
 
   const signInWithX = useCallback(async () => {
-    await supabase.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: 'x',
       options: {
         redirectTo: window.location.origin,
       },
     });
+    if (error) {
+      console.error('Failed to initiate X sign in:', error);
+      throw error;
+    }
   }, []);
 
   const signInWithDiscord = useCallback(async () => {
-    await supabase.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: 'discord',
       options: {
         redirectTo: window.location.origin,
       },
     });
+    if (error) {
+      console.error('Failed to initiate Discord sign in:', error);
+      throw error;
+    }
   }, []);
 
   const signOut = useCallback(async () => {

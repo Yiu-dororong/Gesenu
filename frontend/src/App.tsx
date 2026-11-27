@@ -99,7 +99,7 @@ export function App() {
   const [notification, setNotification] = useState<string | null>(null);
 
   // Encounter Parse & Enrichment State
-  const [sentenceInput, setSentenceInput] = useState<string>(SAMPLE_SENTENCES[0]);
+  const [sentenceInput, setSentenceInput] = useState<string>('');
   const [parsing, setParsing] = useState<boolean>(false);
   const [parseResult, setParseResult] = useState<ParseSentenceResponse | null>(null);
   const [selectedToken, setSelectedToken] = useState<TokenItem | null>(null);
@@ -294,6 +294,10 @@ export function App() {
     setWords([]);
     setDecks([]);
     setCardDeckMapping({});
+    setSentenceInput('');
+    setParseResult(null);
+    setSelectedToken(null);
+    setDictInfo(null);
     setCurrentPage('landing');
     notify('Logged out successfully');
   };
