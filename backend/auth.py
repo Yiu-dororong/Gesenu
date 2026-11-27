@@ -29,7 +29,40 @@ try:
 except ImportError:
     HAS_PYJWT = False
 
+import hashlib
+import time
+
 log = logging.getLogger(__name__)
+
+# Verification cache: token_hash -> (user_dict, expires_at_timestamp)
+_TOKEN_USER_CACHE: dict[str, tuple[dict, float]] = {}
+# Cache valid sessions for 2 minutes to eliminate repeated network calls
+CACHE_TTL_SECONDS = 120.0
+
+def _get_cached_user(token: str) -> dict | None:
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    entry = _TOKEN_USER_CACHE.get(token_hash)
+    if entry:
+        user_dict, expires_at = entry
+        if time.time() < expires_at:
+            return user_dict
+        _TOKEN_USER_CACHE.pop(token_hash, None)
+    return None
+
+
+def _set_cached_user(
+    token: str, user_dict: dict, exp_claim: float | None = None
+    ) -> None:
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    ttl = CACHE_TTL_SECONDS
+    if exp_claim:
+        remaining = exp_claim - time.time()
+        if remaining > 0:
+            ttl = min(CACHE_TTL_SECONDS, remaining)
+        else:
+            return
+    _TOKEN_USER_CACHE[token_hash] = (user_dict, time.time() + ttl)
+
 
 # auto_error=False ensures missing Bearer header doesn't fail immediately,
 # allowing cookie extraction to be checked first.
@@ -71,7 +104,30 @@ def make_auth_dependency(supabase_client) -> Callable:
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-        # 2. Local JWT Verification if secret is available (<1ms, no network call)
+        # 2. Check in-memory verification cache first
+        cached = _get_cached_user(token)
+        if cached:
+            return cached
+
+        # Check expiration claim if pyjwt can decode header/payload safely
+        exp_claim: float | None = None
+        if HAS_PYJWT:
+            try:
+                unverified = jwt.decode(token, options={"verify_signature": False})
+                if "exp" in unverified:
+                    exp_claim = float(unverified["exp"])
+                    if time.time() >= exp_claim:
+                        raise HTTPException(
+                            status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Authentication token has expired.",
+                            headers={"WWW-Authenticate": "Bearer"},
+                        )
+            except HTTPException:
+                raise
+            except Exception:
+                pass
+
+        # 3. Local JWT Verification if secret is available (<1ms, no network call)
         secret = jwt_secret or os.getenv("SUPABASE_JWT_SECRET", "").strip()
         if HAS_PYJWT and secret:
             try:
@@ -88,10 +144,12 @@ def make_auth_dependency(supabase_client) -> Callable:
                         status_code=status.HTTP_401_UNAUTHORIZED,
                         detail="Invalid token claims: missing user ID (sub).",
                     )
-                return {
+                user_dict = {
                     "user_id": str(user_id),
                     "email": payload.get("email"),
                 }
+                _set_cached_user(token, user_dict, exp_claim)
+                return user_dict
             except jwt.ExpiredSignatureError as exc:
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
@@ -106,7 +164,7 @@ def make_auth_dependency(supabase_client) -> Callable:
                     headers={"WWW-Authenticate": "Bearer"},
                 ) from exc
 
-        # 3. Fallback: Network call via Supabase client
+        # 4. Fallback: Network call via Supabase client
         # (used if SUPABASE_JWT_SECRET not set)
         if supabase_client is None:
             raise HTTPException(
@@ -131,9 +189,11 @@ def make_auth_dependency(supabase_client) -> Callable:
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-        return {
+        user_dict = {
             "user_id": response.user.id,
             "email": response.user.email,
         }
+        _set_cached_user(token, user_dict, exp_claim)
+        return user_dict
 
     return get_current_user

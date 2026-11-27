@@ -153,11 +153,24 @@ export function App() {
     decks.forEach((d) => {
       stats[d.id] = { total: 0, due: 0 };
     });
-    stats['unclassified'] = { total: 0, due: 0 };
+    if (!stats['unclassified']) {
+      stats['unclassified'] = { total: 0, due: 0 };
+    }
 
     words.forEach((w) => {
-      const deckId = cardDeckMapping[w.lemma] || 'unclassified';
+      const deckId = cardDeckMapping[w.lemma] || w.deck_id || 'unclassified';
       if (!stats[deckId]) {
+        // Fallback match by deck name / label
+        const matched = decks.find(
+          (d) => d.id === deckId || d.en.toLowerCase() === deckId.toLowerCase() || d.jp === deckId
+        );
+        if (matched && stats[matched.id]) {
+          stats[matched.id].total += 1;
+          if (w.status === 'New' || w.status === 'Learning') {
+            stats[matched.id].due += 1;
+          }
+          return;
+        }
         stats[deckId] = { total: 0, due: 0 };
       }
       stats[deckId].total += 1;
@@ -182,18 +195,25 @@ export function App() {
     }, duration);
   }, []);
 
-  // Fetch Words & Decks from Backend API (/api/words & /api/decks)
+  // Fetch Words & Decks concurrently from Backend API (/api/words & /api/decks)
   const fetchTestWords = async () => {
     if (isDemoMode || apiClientRef.current?.isDemoMode) return;
     try {
       const token = getAccessToken();
-      const res = await fetch(`${API_BASE}/api/words`, {
-        credentials: 'include',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) throw new Error('API request failed');
-      const data = await res.json();
+      const liveClient = apiClientRef.current || (session ? new LiveAPI(getAccessToken) : null);
+
+      const [wordsRes, liveDecks] = await Promise.all([
+        fetch(`${API_BASE}/api/words`, {
+          credentials: 'include',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }),
+        liveClient ? liveClient.getDecks() : Promise.resolve([]),
+      ]);
+
+      if (!wordsRes.ok) throw new Error('API request failed');
+      const data = await wordsRes.json();
       if (!isMountedRef.current) return;
+
       if (Array.isArray(data.words)) {
         setWords(data.words);
 
@@ -207,17 +227,11 @@ export function App() {
         setWords([]);
       }
 
-      // Sync decks from backend if available (excluding guest test deck sets)
-      const liveClient = apiClientRef.current || (session ? new LiveAPI(getAccessToken) : null);
-      if (liveClient) {
-        liveClient.getDecks().then((liveDecks) => {
-          if (liveDecks && liveDecks.length > 0 && isMountedRef.current) {
-            setDecks(liveDecks);
-            setSelectedDeckId((prev) =>
-              liveDecks.some((d) => d.id === prev) ? prev : liveDecks[0]?.id || 'unclassified'
-            );
-          }
-        }).catch(() => {});
+      if (liveDecks && liveDecks.length > 0 && isMountedRef.current) {
+        setDecks(liveDecks);
+        setSelectedDeckId((prev) =>
+          liveDecks.some((d) => d.id === prev) ? prev : liveDecks[0]?.id || 'unclassified'
+        );
       }
     } catch {
       // For signed-in users, do not fall back to guest demo cards

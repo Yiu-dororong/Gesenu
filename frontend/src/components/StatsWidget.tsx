@@ -20,7 +20,10 @@ export function StatsWidget({
   const totalCards = words.length;
   const isDeckScoped = selectedDeckId && selectedDeckId !== 'all';
   const deckCardsCount = isDeckScoped
-    ? words.filter((w) => w.deck_id === selectedDeckId).length
+    ? words.filter((w) => {
+        const dId = w.deck_id || 'unclassified';
+        return dId === selectedDeckId || (selectedDeckId === 'unclassified' && (!dId || dId === 'unclassified'));
+      }).length
     : totalCards;
 
   const countByStatus = {

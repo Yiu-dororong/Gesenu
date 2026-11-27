@@ -18,7 +18,9 @@ router = APIRouter(prefix="/api/decks", tags=["Decks"])
 def get_user_decks(
     current_user: dict = Depends(get_current_user),
 ) -> DecksResponse:
-    """Fetch user decks from Supabase PostgreSQL (creates standard default if missing)."""
+    """
+    Fetch user decks from Supabase PostgreSQL (creates standard default if missing).
+    """
     user_id = current_user["user_id"]
     if supabase_client is not None:
         try:
@@ -27,7 +29,7 @@ def get_user_decks(
                 return DecksResponse(
                     decks=[
                         DeckModel(
-                            id=str(d.get("id") or d.get("name")),
+                            id=str(d.get("name") or d.get("id")),
                             name=str(d.get("name") or "unclassified"),
                             jp_label=d.get("jp_label"),
                             color_slug=d.get("color_slug"),

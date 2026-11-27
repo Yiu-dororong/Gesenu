@@ -63,7 +63,10 @@ def get_words(
                 .order("created_at", desc=True)
             )
             if deck_id and deck_id != "all":
-                query = query.eq("decks.name", deck_id)
+                if is_valid_uuid(deck_id):
+                    query = query.or_(f"deck_id.eq.{deck_id},decks.name.eq.{deck_id}")
+                else:
+                    query = query.eq("decks.name", deck_id)
 
             res = query.execute()
             words = [map_row_to_word_card(row) for row in (res.data or [])]
@@ -290,7 +293,10 @@ def get_due_study_cards(
                 .limit(20)
             )
             if deck_id and deck_id != "all":
-                query = query.eq("decks.name", deck_id)
+                if is_valid_uuid(deck_id):
+                    query = query.or_(f"deck_id.eq.{deck_id},decks.name.eq.{deck_id}")
+                else:
+                    query = query.eq("decks.name", deck_id)
             res = query.execute()
 
             cards = [map_row_to_word_card(row) for row in (res.data or [])]

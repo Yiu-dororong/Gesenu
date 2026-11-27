@@ -67,7 +67,7 @@ export class LiveAPI implements GesenuAPI {
         const mappedDecks = data.decks.map(
           (d: { id: string; name: string; jp_label?: string; color_slug?: string }) => {
             return {
-              id: d.id || d.name,
+              id: d.name || d.id,
               jp: d.jp_label || d.name,
               en: d.name.charAt(0).toUpperCase() + d.name.slice(1),
               color: d.color_slug || 'var(--wave)',

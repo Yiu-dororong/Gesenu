@@ -8,6 +8,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -19,26 +20,29 @@ import { AuthContext } from './authContext';
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const lastSyncedTokenRef = useRef<string | null>(null);
 
   const syncSessionCookie = useCallback(async (currentSession: Session | null) => {
-    if (currentSession?.access_token) {
-      try {
-        await fetch(`${API_BASE}/api/auth/session`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({
-            access_token: currentSession.access_token,
-            refresh_token: currentSession.refresh_token ?? null,
-          }),
-        });
-      } catch (err) {
-        console.warn('Failed to sync session cookie to backend:', err);
-      }
+    const token = currentSession?.access_token;
+    if (!token || token === lastSyncedTokenRef.current) return;
+    lastSyncedTokenRef.current = token;
+    try {
+      await fetch(`${API_BASE}/api/auth/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          access_token: token,
+          refresh_token: currentSession.refresh_token ?? null,
+        }),
+      });
+    } catch (err) {
+      console.warn('Failed to sync session cookie to backend:', err);
     }
   }, []);
 
   const clearSessionCookie = useCallback(async () => {
+    lastSyncedTokenRef.current = null;
     try {
       await fetch(`${API_BASE}/api/auth/logout`, {
         method: 'POST',

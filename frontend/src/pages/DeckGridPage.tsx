@@ -48,8 +48,12 @@ export function DeckGridPage({
   };
 
   const filteredWords = words.filter((w) => {
-    const dId = cardDeckMapping[w.lemma] || 'unclassified';
-    const matchesDeck = dId === selectedDeckId || selectedDeckId === 'unclassified';
+    const dId = cardDeckMapping[w.lemma] || w.deck_id || 'unclassified';
+    const matchesDeck =
+      selectedDeckId === 'all' ||
+      dId === selectedDeckId ||
+      (selectedDeckId === 'unclassified' && (!dId || dId === 'unclassified')) ||
+      (currentDeck && (currentDeck.en.toLowerCase() === dId.toLowerCase() || currentDeck.jp === dId || currentDeck.id === dId));
     const matchesStatus = deckFilterStatus === 'all' || w.status === deckFilterStatus;
     return matchesDeck && matchesStatus;
   });

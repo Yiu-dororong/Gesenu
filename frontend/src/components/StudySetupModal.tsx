@@ -52,8 +52,11 @@ export function StudySetupModal({
 
   const filteredQueue = useMemo(() => {
     return words.filter((w) => {
-      const dId = cardDeckMapping[w.lemma] || 'unclassified';
-      const matchesDeck = targetDeckId === 'all' || dId === targetDeckId;
+      const dId = cardDeckMapping[w.lemma] || w.deck_id || 'unclassified';
+      const matchesDeck =
+        targetDeckId === 'all' ||
+        dId === targetDeckId ||
+        (targetDeckId === 'unclassified' && (!dId || dId === 'unclassified'));
       const matchesStatus = activeStatuses.includes(w.status);
       return matchesDeck && matchesStatus;
     });
